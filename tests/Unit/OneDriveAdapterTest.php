@@ -4,7 +4,13 @@ declare(strict_types=1);
 
 namespace PERSPEQTIVE\FlysystemOneDrive\Test\Unit;
 
+use GuzzleHttp\Exception\ClientException;
+use GuzzleHttp\Exception\ConnectException;
+use GuzzleHttp\Psr7\Request;
+use GuzzleHttp\Psr7\Response;
 use League\Flysystem\FileAttributes;
+use League\Flysystem\UnableToCheckDirectoryExistence;
+use League\Flysystem\UnableToCheckFileExistence;
 use League\Flysystem\UnableToMoveFile;
 use League\Flysystem\UnableToReadFile;
 use Microsoft\Graph\Graph;
@@ -198,6 +204,94 @@ final class OneDriveAdapterTest extends TestCase
         $graph->method('createRequest')->willReturn($request);
 
         return $graph;
+    }
+
+    public function testDirectoryExistsReportsAnExistingFolder(): void
+    {
+        $adapter = $this->createAdapter($this->createGraphAnswering(new DriveItem(['folder' => ['childCount' => 1]])));
+
+        self::assertTrue($adapter->directoryExists('EQCELSIOR/HARO/Bilder'));
+    }
+
+    public function testDirectoryExistsReportsAMissingFolder(): void
+    {
+        $adapter = $this->createAdapter($this->createGraphFailingWith($this->createClientException(404)));
+
+        self::assertFalse($adapter->directoryExists('EQCELSIOR/HARO/Bilder'));
+    }
+
+    public function testDirectoryExistsPassesOnARejectedToken(): void
+    {
+        $adapter = $this->createAdapter($this->createGraphFailingWith($this->createClientException(401)));
+
+        $this->expectException(UnableToCheckDirectoryExistence::class);
+
+        $adapter->directoryExists('EQCELSIOR/HARO/Bilder');
+    }
+
+    public function testDirectoryExistsPassesOnAnUnreachableGraph(): void
+    {
+        $adapter = $this->createAdapter($this->createGraphFailingWith(
+            new ConnectException('timeout', new Request('GET', '/me')),
+        ));
+
+        $this->expectException(UnableToCheckDirectoryExistence::class);
+
+        $adapter->directoryExists('EQCELSIOR/HARO/Bilder');
+    }
+
+    public function testFileExistsReportsAnExistingFile(): void
+    {
+        $adapter = $this->createAdapter(
+            $this->createGraphAnswering(new DriveItem(['file' => ['mimeType' => 'image/jpeg']])),
+        );
+
+        self::assertTrue($adapter->fileExists('EQCELSIOR/HARO/Bilder/123456.jpg'));
+    }
+
+    public function testFileExistsReportsAMissingFile(): void
+    {
+        $adapter = $this->createAdapter($this->createGraphFailingWith($this->createClientException(404)));
+
+        self::assertFalse($adapter->fileExists('EQCELSIOR/HARO/Bilder/123456.jpg'));
+    }
+
+    public function testFileExistsPassesOnARejectedToken(): void
+    {
+        $adapter = $this->createAdapter($this->createGraphFailingWith($this->createClientException(401)));
+
+        $this->expectException(UnableToCheckFileExistence::class);
+
+        $adapter->fileExists('EQCELSIOR/HARO/Bilder/123456.jpg');
+    }
+
+    private function createGraphAnswering(DriveItem $driveItem): Graph
+    {
+        $request = $this->createMock(GraphRequest::class);
+        $request->method('setReturnType')->willReturnSelf();
+        $request->method('execute')->willReturn($driveItem);
+
+        $graph = $this->createMock(Graph::class);
+        $graph->method('createRequest')->willReturn($request);
+
+        return $graph;
+    }
+
+    private function createGraphFailingWith(\Throwable $failure): Graph
+    {
+        $request = $this->createMock(GraphRequest::class);
+        $request->method('setReturnType')->willReturnSelf();
+        $request->method('execute')->willThrowException($failure);
+
+        $graph = $this->createMock(Graph::class);
+        $graph->method('createRequest')->willReturn($request);
+
+        return $graph;
+    }
+
+    private function createClientException(int $statusCode): ClientException
+    {
+        return new ClientException('Graph error', new Request('GET', '/me'), new Response($statusCode));
     }
 
     private function createAdapter(Graph $graph): OneDriveAdapter

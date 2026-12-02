@@ -5,12 +5,15 @@ declare(strict_types=1);
 namespace PERSPEQTIVE\FlysystemOneDrive\Flysystem;
 
 use Exception;
+use GuzzleHttp\Exception\BadResponseException;
 use GuzzleHttp\Exception\GuzzleException;
 use League\Flysystem\Config;
 use League\Flysystem\DirectoryAttributes;
 use League\Flysystem\FileAttributes;
 use League\Flysystem\FilesystemAdapter;
 use League\Flysystem\StorageAttributes;
+use League\Flysystem\UnableToCheckDirectoryExistence;
+use League\Flysystem\UnableToCheckFileExistence;
 use League\Flysystem\UnableToCopyFile;
 use League\Flysystem\UnableToGeneratePublicUrl;
 use League\Flysystem\UnableToMoveFile;
@@ -35,6 +38,8 @@ class OneDriveAdapter implements FilesystemAdapter, PublicUrlGenerator
     public const WEB_URL_METADATA_KEY = 'webUrl';
 
     private const DOWNLOAD_URL_PROPERTY = '@microsoft.graph.downloadUrl';
+
+    private const HTTP_NOT_FOUND = 404;
 
     private Graph $graph;
     private string $drive;
@@ -78,22 +83,48 @@ class OneDriveAdapter implements FilesystemAdapter, PublicUrlGenerator
         return $this->getDriveRootUrl() . ':/' . $encodedPath;
     }
 
+    /**
+     * Only a missing item means "does not exist". Any other failure, e.g. an expired token or an
+     * unreachable Graph API, is passed on: answering false would make a caller believe the file is
+     * gone and silently skip it.
+     *
+     * @throws UnableToCheckFileExistence
+     */
     public function fileExists(string $path): bool
     {
         try {
             return $this->getDriveItem($path)->getFile() !== null;
-        } catch (\Throwable) {
-            return false;
+        } catch (\Throwable $throwable) {
+            if ($this->isNotFound($throwable)) {
+                return false;
+            }
+
+            throw UnableToCheckFileExistence::forLocation($path, $throwable);
         }
     }
 
+    /**
+     * @see fileExists()
+     *
+     * @throws UnableToCheckDirectoryExistence
+     */
     public function directoryExists(string $path): bool
     {
         try {
             return $this->getDriveItem($path)->getFolder() !== null;
-        } catch (\Throwable) {
-            return false;
+        } catch (\Throwable $throwable) {
+            if ($this->isNotFound($throwable)) {
+                return false;
+            }
+
+            throw UnableToCheckDirectoryExistence::forLocation($path, $throwable);
         }
+    }
+
+    private function isNotFound(\Throwable $throwable): bool
+    {
+        return $throwable instanceof BadResponseException
+            && $throwable->getResponse()->getStatusCode() === self::HTTP_NOT_FOUND;
     }
 
     public function write(string $path, string $contents, ?Config $config = null): void

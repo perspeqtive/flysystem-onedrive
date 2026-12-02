@@ -7,6 +7,7 @@ namespace PERSPEQTIVE\FlysystemOneDrive\Test\Unit\Graph;
 use PERSPEQTIVE\FlysystemOneDrive\Graph\GraphFactory;
 use PERSPEQTIVE\FlysystemOneDrive\Graph\Http\TimeoutAwareGraphRequest;
 use PERSPEQTIVE\FlysystemOneDrive\Graph\TimeoutAwareGraph;
+use PERSPEQTIVE\FlysystemOneDrive\Test\Unit\Mocks\MockAccessTokenProvider;
 use PERSPEQTIVE\FlysystemOneDrive\Test\Unit\Mocks\MockGuzzleClientFactory;
 use PHPUnit\Framework\TestCase;
 
@@ -32,5 +33,12 @@ final class GraphFactoryTest extends TestCase
     public function testCreateReturnsNewInstances(): void
     {
         self::assertNotSame($this->graphFactory->create(), $this->graphFactory->create());
+    }
+
+    public function testCreateHandsTheAccessTokenProviderToTheGraph(): void
+    {
+        $graph = $this->graphFactory->create(new MockAccessTokenProvider());
+
+        self::assertSame('Bearer provided-token', $graph->createRequest('GET', '/me')->getHeaders()['Authorization']);
     }
 }

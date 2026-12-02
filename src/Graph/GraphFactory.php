@@ -15,8 +15,8 @@ final readonly class GraphFactory implements GraphFactoryInterface
     ) {
     }
 
-    public function create(): Graph
+    public function create(?AccessTokenProviderInterface $accessTokenProvider = null): Graph
     {
-        return new TimeoutAwareGraph($this->clientFactory, $this->requestTimeout);
+        return new TimeoutAwareGraph($this->clientFactory, $this->requestTimeout, $accessTokenProvider);
     }
 }

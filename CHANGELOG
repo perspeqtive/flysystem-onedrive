@@ -1,5 +1,28 @@
 # Changelog
 
+## Unreleased
+
+### Fixed
+- Long running processes (workers, imports) no longer run into an expired access token. `GraphProvider` now
+  remembers when its token expires and replaces it 5 minutes before, and the Graph it creates asks for the token
+  of every request instead of using the one set once at creation. Before, the token was fetched once per process
+  and every Graph request failed with 401 after about an hour.
+- `OneDriveAdapter::fileExists()` and `directoryExists()` only answer `false` for a missing item (HTTP 404). Every
+  other failure, e.g. a rejected token or an unreachable Graph API, is thrown as `UnableToCheckFileExistence` /
+  `UnableToCheckDirectoryExistence`. Before, any failure was reported as "does not exist", so callers silently
+  skipped existing files and directories.
+
+### Added
+- `Token::$expiresAt` and `Token::expiresWithin()`. `TokenProvider` fills the expiry from `expires_in`.
+- `AccessTokenProviderInterface`, implemented by `GraphProvider`.
+- `TimeoutAwareGraph` accepts an optional `AccessTokenProviderInterface` and then uses its token for every request.
+- Dependency on `symfony/clock`; service `perspeqtive.flysystem_one_drive.clock`.
+
+### Changed
+- `GraphFactoryInterface::create()` takes an optional `?AccessTokenProviderInterface`. Custom implementations of
+  the interface have to add the parameter.
+- `TokenProvider` and `GraphProvider` take an optional `Psr\Clock\ClockInterface` (default `NativeClock`).
+
 ### Added
 - Connect timeout for all connections to Microsoft (`http.connect_timeout`, default 1 second). It only limits
   DNS resolution, TCP connect and TLS handshake, running transfers are not affected.

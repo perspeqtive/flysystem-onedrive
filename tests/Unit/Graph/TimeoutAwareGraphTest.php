@@ -13,6 +13,7 @@ use Microsoft\Graph\Exception\GraphException;
 use PERSPEQTIVE\FlysystemOneDrive\Graph\Http\TimeoutAwareGraphCollectionRequest;
 use PERSPEQTIVE\FlysystemOneDrive\Graph\Http\TimeoutAwareGraphRequest;
 use PERSPEQTIVE\FlysystemOneDrive\Graph\TimeoutAwareGraph;
+use PERSPEQTIVE\FlysystemOneDrive\Test\Unit\Mocks\MockAccessTokenProvider;
 use PERSPEQTIVE\FlysystemOneDrive\Test\Unit\Mocks\MockGuzzleClientFactory;
 use PHPUnit\Framework\TestCase;
 
@@ -101,5 +102,20 @@ final class TimeoutAwareGraphTest extends TestCase
         self::assertSame('beta', $request->getApiVersion());
         self::assertSame('Bearer token', $request->getHeaders()['Authorization']);
         self::assertSame(60.0, $request->getTimeout());
+    }
+
+    public function testAnAccessTokenProviderIsAskedForEveryRequest(): void
+    {
+        $accessTokenProvider = new MockAccessTokenProvider();
+        $graph = new TimeoutAwareGraph($this->clientFactory, 60.0, $accessTokenProvider);
+        $graph->setAccessToken('stale-token');
+
+        $request = $graph->createRequest('GET', '/sites/root');
+        $accessTokenProvider->accessToken = 'renewed-token';
+        $collectionRequest = $graph->createCollectionRequest('GET', '/sites/root/children');
+
+        self::assertSame('Bearer provided-token', $request->getHeaders()['Authorization']);
+        self::assertSame('Bearer renewed-token', $collectionRequest->getHeaders()['Authorization']);
+        self::assertSame(2, $accessTokenProvider->callCount);
     }
 }

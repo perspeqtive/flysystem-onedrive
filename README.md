@@ -116,6 +116,16 @@ The connect timeout applies to both transports used by the bundle:
   ``TransportExceptionInterface`` when no connection could be established in time. The regular
   idle ``timeout`` of the http client is not changed.
 
+Access tokens are renewed automatically: ``GraphProvider`` remembers when its token expires
+(``expires_in`` of the token response) and replaces it 5 minutes before. The Graph it creates asks
+for the token of every request, so long running processes like messenger workers or imports never
+send an expired token. ``GraphProviderInterface::refreshGraphToken()`` still replaces the token right
+away, e.g. after a request was rejected.
+
+``fileExists()`` and ``directoryExists()`` only return ``false`` when Graph answers 404. Any other
+failure is thrown as ``UnableToCheckFileExistence`` / ``UnableToCheckDirectoryExistence``, so a
+rejected token or an unreachable Graph API is never mistaken for a missing file.
+
 Services intended for reuse:
 
 | Service id | Interface |

@@ -1,4 +1,7 @@
 services:
+    perspeqtive.flysystem_one_drive.clock:
+        class: Symfony\Component\Clock\NativeClock
+
     perspeqtive.flysystem_one_drive.http_client:
         class: PERSPEQTIVE\FlysystemOneDrive\Http\ConnectTimeoutHttpClient
         arguments:
@@ -32,6 +35,7 @@ services:
         class: PERSPEQTIVE\FlysystemOneDrive\Token\TokenProvider
         arguments:
             $httpClient: '@perspeqtive.flysystem_one_drive.http_client'
+            $clock: '@perspeqtive.flysystem_one_drive.clock'
 
     perspeqtive.flysystem_one_drive.graph.graph_provider:
         class: PERSPEQTIVE\FlysystemOneDrive\Graph\GraphProvider
@@ -41,6 +45,7 @@ services:
             $clientId: '%perspeqtive.flysystem_one_drive.credentials.clientId%'
             $clientSecret: '%perspeqtive.flysystem_one_drive.credentials.clientSecret%'
             $graphFactory: '@perspeqtive.flysystem_one_drive.graph.graph_factory'
+            $clock: '@perspeqtive.flysystem_one_drive.clock'
 
     perspeqtive.flysystem_one_drive.site.site_id_resolver:
         class: PERSPEQTIVE\FlysystemOneDrive\Site\GraphSiteIdResolver

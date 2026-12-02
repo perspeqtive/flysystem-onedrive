@@ -12,7 +12,9 @@ use function array_shift;
 final class MockTokenProvider implements TokenProviderInterface
 {
     /**
-     * @var list<string>
+     * Plain strings become tokens of unknown lifetime.
+     *
+     * @var list<Token|string>
      */
     public array $tokensToReturn = [];
 
@@ -32,6 +34,8 @@ final class MockTokenProvider implements TokenProviderInterface
         ];
         ++$this->callCount;
 
-        return new Token((string) array_shift($this->tokensToReturn));
+        $token = array_shift($this->tokensToReturn);
+
+        return $token instanceof Token ? $token : new Token((string) $token);
     }
 }

@@ -14,6 +14,9 @@ use PERSPEQTIVE\FlysystemOneDrive\Graph\Http\TimeoutAwareGraphRequest;
 /**
  * The parent keeps its connection settings private, so they are mirrored here to create requests that use
  * the configured connect and request timeouts.
+ *
+ * With an access token provider every request asks it for the current token instead of using the one set
+ * once via setAccessToken(), so an expired token is replaced before it is sent.
  */
 final class TimeoutAwareGraph extends Graph
 {
@@ -30,6 +33,7 @@ final class TimeoutAwareGraph extends Graph
     public function __construct(
         private readonly GuzzleClientFactoryInterface $clientFactory,
         private readonly float $requestTimeout,
+        private readonly ?AccessTokenProviderInterface $accessTokenProvider = null,
     ) {
         parent::__construct();
     }
@@ -93,7 +97,7 @@ final class TimeoutAwareGraph extends Graph
             $this->requestTimeout,
             $requestType,
             $endpoint,
-            $this->accessToken,
+            $this->resolveAccessToken(),
             $this->baseUrl,
             $this->apiVersion,
             $this->proxyPort,
@@ -114,11 +118,20 @@ final class TimeoutAwareGraph extends Graph
             $this->requestTimeout,
             $requestType,
             $endpoint,
-            $this->accessToken,
+            $this->resolveAccessToken(),
             $this->baseUrl,
             $this->apiVersion,
             $this->proxyPort,
             $this->proxyVerifySSL,
         );
+    }
+
+    private function resolveAccessToken(): ?string
+    {
+        if ($this->accessTokenProvider === null) {
+            return $this->accessToken;
+        }
+
+        return $this->accessTokenProvider->getAccessToken();
     }
 }

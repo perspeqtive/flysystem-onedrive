@@ -24,6 +24,7 @@
         "guzzlehttp/guzzle": "^7.4",
         "league/flysystem": "^3.12",
         "microsoft/microsoft-graph": "^1.110",
+        "symfony/clock": "^7",
         "symfony/config": "^7",
         "symfony/dependency-injection": "^7",
         "symfony/http-client": "^7",
